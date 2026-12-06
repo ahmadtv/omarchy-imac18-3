@@ -1,0 +1,29 @@
+iMac 5K stitch: report the slave tile's connector as disconnected (7.3.x)
+
+Forward-port of imac5k-stitch-hide-slave.patch to Linux 7.3.x, where
+amdgpu_dm_connector_detect() moved from amdgpu_dm.c to amdgpu_dm_connector.c.
+---
+diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c
+--- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c	2026-12-05 18:25:59.681805287 -0600
++++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_connector.c	2026-12-05 18:25:59.777096362 -0600
+@@ -2542,6 +2542,20 @@
+ 	else if (aconnector->base.force == DRM_FORCE_OFF)
+ 		return connector_status_disconnected;
+ 
++	/*
++	 * Tiled stitch: the slave tile is part of the one stitched panel, not a
++	 * display of its own -- the root connector presents all 5120 columns
++	 * and this tile is driven as the root crtc's peer stream. Report it
++	 * disconnected so no compositor claims a crtc for it and no settings
++	 * panel offers to switch it on as a second output (non_desktop alone
++	 * still leaves it listed). The dc_link and its sink stay intact: the
++	 * peer stream, the boot re-probe and link recovery use those, not this
++	 * status. Without tiled_stitch the tile is reported as usual, for
++	 * compositors that stitch the pair themselves.
++	 */
++	if (amdgpu_dm_link_is_tiled_stitch_slave(aconnector->dc_link))
++		return connector_status_disconnected;
++
+ 	/* Poll analog connectors and only when either
+ 	 * disconnected or connected to an analog display.
+ 	 */

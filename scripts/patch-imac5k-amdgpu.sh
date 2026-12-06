@@ -16,8 +16,8 @@
 #   Restore the stock module any time with:  sudo ./patch-imac5k-amdgpu.sh --restore
 #
 # ── HONEST LIMITS — READ THESE ─────────────────────────────────────────────
-# * The patch is version-specific. It is verified for kernels 7.1.x-7.2.x. On a kernel
-#   whose amdgpu source differs enough (e.g. a future 7.3+), the patch will
+# * The patch is version-specific. It is verified for kernels 7.1.x–7.3.x. On a kernel
+#   whose amdgpu source differs enough (e.g. a future 7.4+), the patch will
 #   FAIL TO APPLY and this script aborts cleanly without touching anything.
 #   That case needs a human to re-port the patch — it is not a "just re-run" fix.
 # * This replaces a core GPU module on your real system. If the built module
@@ -28,17 +28,8 @@
 # ───────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 
-PATCH_KVER_SUPPORTED="7.1 7.2"   # kernel series this patch is verified to apply to
+PATCH_KVER_SUPPORTED="7.1 7.2 7.3"   # kernel series this patch is verified to apply to
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# The stack: the lean core (the upstream candidate), then the stitch layer that
-# presents both tiles as one output, then its one-display fix. Each must apply
-# cleanly to pristine source, in this order, or nothing is installed.
-PATCH_FILE="${SCRIPT_DIR}/../patches/imac5k-lean-core-7.2.x.patch"
-EXTRA_PATCHES=("${SCRIPT_DIR}/../patches/imac5k-stitch-layer-7.x.patch"
-	"${SCRIPT_DIR}/../patches/imac5k-stitch-hide-slave.patch"
-	"${SCRIPT_DIR}/../patches/amdgpu-hpd-skip-during-reset.patch"
-	"${SCRIPT_DIR}/../patches/amdgpu-vce-suspend-in-reset.patch"
-	"${SCRIPT_DIR}/../patches/amdgpu-vce3-ring-align-mask.patch")
 WORK="${IMAC5K_WORK:-$(getent passwd "${SUDO_USER:-$USER}" | cut -d: -f6)/.cache/kernel-5k-build}"
 RUNNING_KREL="$(uname -r)"                # e.g. 7.2.2-arch1-1
 
@@ -113,6 +104,27 @@ if [[ $RESTORE -eq 1 ]]; then
 fi
 
 # ── sanity / version gate ──────────────────────────────────────────────────
+# The stack: the lean core (the upstream candidate), then the stitch layer that
+# presents both tiles as one output, then its one-display fix. Each must apply
+# cleanly to pristine source, in this order, or nothing is installed.
+case "$KSERIES" in
+7.3)
+	PATCH_FILE="${SCRIPT_DIR}/../patches/imac5k-lean-core-7.3.x.patch"
+	EXTRA_PATCHES=("${SCRIPT_DIR}/../patches/imac5k-stitch-layer-7.3.x.patch"
+		"${SCRIPT_DIR}/../patches/imac5k-stitch-hide-slave-7.3.x.patch"
+		"${SCRIPT_DIR}/../patches/amdgpu-hpd-skip-during-reset-7.3.x.patch"
+		"${SCRIPT_DIR}/../patches/amdgpu-vce-suspend-in-reset.patch")
+	;;
+*)
+	PATCH_FILE="${SCRIPT_DIR}/../patches/imac5k-lean-core-7.2.x.patch"
+	EXTRA_PATCHES=("${SCRIPT_DIR}/../patches/imac5k-stitch-layer-7.x.patch"
+		"${SCRIPT_DIR}/../patches/imac5k-stitch-hide-slave.patch"
+		"${SCRIPT_DIR}/../patches/amdgpu-hpd-skip-during-reset.patch"
+		"${SCRIPT_DIR}/../patches/amdgpu-vce-suspend-in-reset.patch"
+		"${SCRIPT_DIR}/../patches/amdgpu-vce3-ring-align-mask.patch")
+	;;
+esac
+
 [[ -f "$PATCH_FILE" ]] || die "patch not found: $PATCH_FILE"
 if [[ "$KREL" == "$RUNNING_KREL" ]]; then
 	say "target kernel: ${KREL} (running)  — source ${KVER}, series ${KSERIES}"
@@ -342,7 +354,7 @@ depmod "$KREL"
 if ! grep -q 'amdgpu.tiled_stitch=1' /etc/default/limine 2>/dev/null; then
 	say "adding amdgpu.tiled_stitch=1 to the default cmdline"
 	cp /etc/default/limine "/etc/default/limine.backup-5k-$(date +%s)"
-	sed -i 's/\(KERNEL_CMDLINE\[default\]="[^"]*\)"/\1 amdgpu.tiled_stitch=1"/' /etc/default/limine
+	sed -i 's/\(KERNEL_CMDLINE\[default\]+\?="[^"]*\)"/\1 amdgpu.tiled_stitch=1"/' /etc/default/limine
 fi
 
 say "rebuilding initramfs (bakes the patched module in)"

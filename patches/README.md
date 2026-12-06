@@ -48,19 +48,19 @@ install.
 
 The installer applies these in order to pristine kernel source:
 
-- **`imac5k-lean-core-7.2.x.patch`** — the mainline candidate: the panel-ID
+- **`imac5k-lean-core-7.2.x.patch`** / **`imac5k-lean-core-7.3.x.patch`** — the mainline candidate: the panel-ID
   quirk, tile-peer wiring, `0x4F1` latch pulse, slave AUX pre-detect,
   source-table revision, stream-enable latch, root EDID re-read, deterministic
   genlock, the reboot handoff, and a fix so the driver's own latch write is not
   mistaken for a hotplug. Posted upstream in drm/amd#4455. With this alone the
   kernel exposes two proper tiles and a tile-aware compositor (Mutter, KWin)
   stitches them.
-- **`imac5k-stitch-layer-7.x.patch`** — erik2's single-display stitch
+- **`imac5k-stitch-layer-7.x.patch`** / **`imac5k-stitch-layer-7.3.x.patch`** — erik2's single-display stitch
   (`amdgpu.tiled_stitch`) on top of the core, plus its two boot fixes: an early
   modeset so the disk-password prompt is full width, and a settle-and-resync
   after tiled commits. Needed only for compositors without tile support, i.e.
   Hyprland. Upstream will not take this layer.
-- **`imac5k-stitch-hide-slave.patch`** — with the stitch on, the slave tile's
+- **`imac5k-stitch-hide-slave.patch`** / **`imac5k-stitch-hide-slave-7.3.x.patch`** — with the stitch on, the slave tile's
   connector reports disconnected, so compositors and settings panels see one
   display instead of offering the tile as a second output.
 
@@ -70,7 +70,7 @@ Then three fixes that aren't about 5K, carried in the same module build:
   (drm/amd#5595): since 7.1.6 the VCE 3 encoder can hang the GPU during screen
   recording or H.264 export. In 7.3; drop it once Arch's kernel has
   `align_mask = 0x1f` in `vce_v3_0_ring_vm_funcs`.
-- **`amdgpu-hpd-skip-during-reset.patch`** and
+- **`amdgpu-hpd-skip-during-reset.patch`** / **`amdgpu-hpd-skip-during-reset-7.3.x.patch`** and
   **`amdgpu-vce-suspend-in-reset.patch`** — make a GPU reset actually recover:
   the hotplug worker no longer deadlocks against `dm_suspend()`, and VCE
   suspend no longer aborts the reset. Reported with the patches as
@@ -108,10 +108,11 @@ running kernel.
 
 ## The rules
 
-- **Version gate.** The patch is verified against kernel **7.1.x and 7.2.x
-  source** (the same diff applies to both). The script refuses any other series,
+- **Version gate.** The patch stack is verified against kernel **7.1.x, 7.2.x,
+  and 7.3.x source** (`patch-imac5k-amdgpu.sh` selects the `7.2.x` or `7.3.x`
+  series automatically). The script refuses any other series,
   because the amdgpu display code changes between versions and a mis-applied
-  patch means a broken GPU module. Moving to 7.3+ needs a human re-port first —
+  patch means a broken GPU module. Moving to 7.4+ needs a human re-port first —
   re-running the script is not enough.
 
 - **Try a new build safely.** A new amdgpu build never has to replace the working

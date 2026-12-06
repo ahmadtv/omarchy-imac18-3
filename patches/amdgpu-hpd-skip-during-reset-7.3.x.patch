@@ -1,0 +1,26 @@
+drm/amd/display: don't take dc_lock from HPD work during a GPU reset (7.3.x)
+
+Forward-port of amdgpu-hpd-skip-during-reset.patch to Linux 7.3.x, where
+handle_hpd_irq_helper() moved from amdgpu_dm.c to amdgpu_dm_irq.c.
+---
+diff --git a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_irq.c b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_irq.c
+--- a/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_irq.c	2026-12-05 18:22:52.937071540 -0600
++++ b/drivers/gpu/drm/amd/display/amdgpu_dm/amdgpu_dm_irq.c	2026-12-05 18:25:59.784274458 -0600
+@@ -1361,6 +1361,17 @@
+ 		return;
+ 
+ 	/*
++	 * During a GPU reset dm_suspend() holds dc_lock for the whole reset
++	 * and, from under it, amdgpu_dm_irq_suspend() flushes the HPD work.
++	 * Taking dc_lock here would deadlock with that flush -- the reset
++	 * waits for this work, this work waits for the reset. Drop the
++	 * event, as dm_handle_hpd_rx_offload_work() already does; the sink
++	 * state is re-established when the display resumes after the reset.
++	 */
++	if (amdgpu_in_reset(adev))
++		return;
++
++	/*
+ 	 * In case of failure or MST no need to update connector status or notify the OS
+ 	 * since (for MST case) MST does this in its own context.
+ 	 */
