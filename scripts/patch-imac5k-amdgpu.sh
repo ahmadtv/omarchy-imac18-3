@@ -214,7 +214,8 @@ prepare_base_patches() {
 		fi
 		BASE_PATCHES+=("$dir/${name%.zst}")
 	done < <("${git[@]}" show "$c:$pb" | awk '/^source=\(/{f=1;next} f&&/^\)/{exit} f' \
-		| sed 's/#.*//; s/{[^}]*}//g; s/[[:space:]]//g' | grep -E '\.patch(\.zst)?$')
+		| sed 's/#.*//; s/{[^}]*}//g; s/[[:space:]]//g' | grep -E '\.patch(\.zst)?$' \
+		| grep -Ev '^(ipu7|nvidia580)-')   # the PKGBUILD applies these to other trees, not the kernel's
 	(( ${#BASE_PATCHES[@]} )) || die "found no patches in linux-omarchy's PKGBUILD at ${c:0:12}"
 	BASE_ID="omarchy-pkgs.${c:0:12}"
 	say "${PKGBASE} ${KVER}-${rel}: source = kernel.org ${KVER} + omarchy-pkgs ${c:0:12} (${#BASE_PATCHES[@]} patches)"
