@@ -187,6 +187,21 @@ prepare_base_patches() {
 		pr="$("${git[@]}" show "$x:$pb" | sed -n 's/^pkgrel=//p')"
 		if [[ $ver == "$KVER" && $pr == "$rel" ]]; then c="$x"; break; fi
 	done < <("${git[@]}" log --format='%H %ct' origin/HEAD -- "$pb")
+	# A package can be built from a pull request before it is merged: the only
+	# commit that carries its pkgver/pkgrel is then NEWER than the build date and
+	# the rule above finds nothing. IMAC5K_PKGS_COMMIT names that commit by hand.
+	# It must carry exactly this pkgver/pkgrel; the header check below still
+	# refuses a source that is not the kernel's own.
+	if [[ -z $c && -n ${IMAC5K_PKGS_COMMIT:-} ]]; then
+		x="$("${git[@]}" rev-parse --verify --quiet "${IMAC5K_PKGS_COMMIT}^{commit}")" \
+			|| die "IMAC5K_PKGS_COMMIT=${IMAC5K_PKGS_COMMIT} is not a commit in ${repo}"
+		ver="$("${git[@]}" show "$x:$pb" | sed -n 's/^pkgver=//p')"
+		pr="$("${git[@]}" show "$x:$pb" | sed -n 's/^pkgrel=//p')"
+		[[ $ver == "$KVER" && $pr == "$rel" ]] \
+			|| die "IMAC5K_PKGS_COMMIT=${x:0:12} carries ${ver}-${pr}, not ${KVER}-${rel}"
+		say "source revision named by hand: omarchy-pkgs ${x:0:12} (its commit date is after the package's build date)"
+		c="$x"
+	fi
 	[[ -n $c ]] || die "linux-omarchy ${KVER}-${rel} (built $(date -d "@$built" '+%F %T')) is not in ${OMARCHY_PKGS_REPO} -- cannot reproduce ${KREL}'s source. Nothing installed."
 	dir="$WORK/omarchy-patches-${c:0:12}"; mkdir -p "$dir"
 	while read -r name; do
